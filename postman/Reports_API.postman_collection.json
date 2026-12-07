@@ -1,0 +1,175 @@
+{
+  "info": {
+    "name": "Bakery Factory — Reports API",
+    "schema": "https://schema.getpostman.com/json/collection/v2.1.0/collection.json"
+  },
+  "variable": [
+    { "key": "baseUrl",     "value": "http://localhost:5001" },
+    { "key": "accessToken", "value": "" }
+  ],
+  "item": [
+    {
+      "name": "1. Dashboard",
+      "event": [{ "listen": "test", "script": { "exec": [
+        "pm.test('Status 200', () => pm.response.to.have.status(200));",
+        "pm.test('Has all dashboard keys', () => {",
+        "  const d = pm.response.json().data;",
+        "  pm.expect(d).to.have.all.keys('generated_at','sales_today','sales_month','orders','inventory','production','top_products');",
+        "});"
+      ]}}],
+      "request": {
+        "method": "GET",
+        "header": [{ "key": "Authorization", "value": "Bearer {{accessToken}}" }],
+        "url": "{{baseUrl}}/api/reports/dashboard"
+      }
+    },
+    {
+      "name": "2. Sales — Daily (last 7 days)",
+      "event": [{ "listen": "test", "script": { "exec": [
+        "pm.test('Status 200', () => pm.response.to.have.status(200));",
+        "pm.test('Has summary', () => {",
+        "  pm.expect(pm.response.json().summary).to.be.an('object');",
+        "});"
+      ]}}],
+      "request": {
+        "method": "GET",
+        "header": [{ "key": "Authorization", "value": "Bearer {{accessToken}}" }],
+        "url": { "raw": "{{baseUrl}}/api/reports/sales/daily?from=2024-12-01&to=2024-12-31", "host":["{{baseUrl}}"],"path":["api","reports","sales","daily"],"query":[{"key":"from","value":"2024-12-01"},{"key":"to","value":"2024-12-31"}] }
+      }
+    },
+    {
+      "name": "3. Sales — Weekly",
+      "request": {
+        "method": "GET",
+        "header": [{ "key": "Authorization", "value": "Bearer {{accessToken}}" }],
+        "url": "{{baseUrl}}/api/reports/sales/weekly?year=2024"
+      }
+    },
+    {
+      "name": "4. Sales — Monthly",
+      "event": [{ "listen": "test", "script": { "exec": [
+        "pm.test('Status 200', () => pm.response.to.have.status(200));",
+        "pm.test('Has 12 months max', () => {",
+        "  pm.expect(pm.response.json().data.length).to.be.at.most(12);",
+        "});"
+      ]}}],
+      "request": {
+        "method": "GET",
+        "header": [{ "key": "Authorization", "value": "Bearer {{accessToken}}" }],
+        "url": "{{baseUrl}}/api/reports/sales/monthly?year=2024"
+      }
+    },
+    {
+      "name": "5. Inventory Value",
+      "event": [{ "listen": "test", "script": { "exec": [
+        "pm.test('Status 200', () => pm.response.to.have.status(200));",
+        "pm.test('Has total_cost_value', () => {",
+        "  pm.expect(pm.response.json().summary.total_cost_value).to.be.a('number');",
+        "});"
+      ]}}],
+      "request": {
+        "method": "GET",
+        "header": [{ "key": "Authorization", "value": "Bearer {{accessToken}}" }],
+        "url": "{{baseUrl}}/api/reports/inventory/value"
+      }
+    },
+    {
+      "name": "6. Inventory Low Stock",
+      "event": [{ "listen": "test", "script": { "exec": [
+        "pm.test('Status 200 or 207', () => pm.expect([200,207]).to.include(pm.response.code));",
+        "pm.test('Has alert', () => {",
+        "  pm.expect(pm.response.json().alert).to.be.a('string');",
+        "});"
+      ]}}],
+      "request": {
+        "method": "GET",
+        "header": [{ "key": "Authorization", "value": "Bearer {{accessToken}}" }],
+        "url": "{{baseUrl}}/api/reports/inventory/low-stock"
+      }
+    },
+    {
+      "name": "7. Production Summary",
+      "request": {
+        "method": "GET",
+        "header": [{ "key": "Authorization", "value": "Bearer {{accessToken}}" }],
+        "url": { "raw": "{{baseUrl}}/api/reports/production/summary?from=2024-01-01&to=2024-12-31&status=completed", "host":["{{baseUrl}}"],"path":["api","reports","production","summary"],"query":[{"key":"from","value":"2024-01-01"},{"key":"to","value":"2024-12-31"},{"key":"status","value":"completed"}] }
+      }
+    },
+    {
+      "name": "8. Production Efficiency",
+      "event": [{ "listen": "test", "script": { "exec": [
+        "pm.test('Status 200', () => pm.response.to.have.status(200));",
+        "pm.test('Has summary', () => {",
+        "  pm.expect(pm.response.json().summary).to.be.an('object');",
+        "});"
+      ]}}],
+      "request": {
+        "method": "GET",
+        "header": [{ "key": "Authorization", "value": "Bearer {{accessToken}}" }],
+        "url": "{{baseUrl}}/api/reports/production/efficiency?from=2024-01-01&to=2024-12-31"
+      }
+    },
+    {
+      "name": "9. Top 10 Selling Products (YTD)",
+      "event": [{ "listen": "test", "script": { "exec": [
+        "pm.test('Status 200', () => pm.response.to.have.status(200));",
+        "pm.test('Max 10 products', () => {",
+        "  pm.expect(pm.response.json().data.length).to.be.at.most(10);",
+        "});",
+        "pm.test('Has rank field', () => {",
+        "  if (pm.response.json().data.length > 0)",
+        "    pm.expect(pm.response.json().data[0].rank).to.be.a('number');",
+        "});"
+      ]}}],
+      "request": {
+        "method": "GET",
+        "header": [{ "key": "Authorization", "value": "Bearer {{accessToken}}" }],
+        "url": "{{baseUrl}}/api/reports/products/top-selling?limit=10"
+      }
+    },
+    {
+      "name": "10. Profit & Loss (Annual)",
+      "event": [{ "listen": "test", "script": { "exec": [
+        "pm.test('Status 200', () => pm.response.to.have.status(200));",
+        "pm.test('Has annual_summary', () => {",
+        "  pm.expect(pm.response.json().annual_summary).to.be.an('object');",
+        "  pm.expect(pm.response.json().annual_summary.profit_margin_pct).to.be.a('number');",
+        "});"
+      ]}}],
+      "request": {
+        "method": "GET",
+        "header": [{ "key": "Authorization", "value": "Bearer {{accessToken}}" }],
+        "url": "{{baseUrl}}/api/reports/finance/profit-loss?year=2024"
+      }
+    },
+    {
+      "name": "11. Profit & Loss (Date Range)",
+      "request": {
+        "method": "GET",
+        "header": [{ "key": "Authorization", "value": "Bearer {{accessToken}}" }],
+        "url": "{{baseUrl}}/api/reports/finance/profit-loss?from=2024-01-01&to=2024-06-30"
+      }
+    },
+    {
+      "name": "12. Reports — No Auth (should 401)",
+      "event": [{ "listen": "test", "script": { "exec": [
+        "pm.test('Status 401', () => pm.response.to.have.status(401));"
+      ]}}],
+      "request": {
+        "method": "GET",
+        "url":    "{{baseUrl}}/api/reports/dashboard"
+      }
+    },
+    {
+      "name": "13. Invalid date range (should 422)",
+      "event": [{ "listen": "test", "script": { "exec": [
+        "pm.test('Status 422', () => pm.response.to.have.status(422));"
+      ]}}],
+      "request": {
+        "method": "GET",
+        "header": [{ "key": "Authorization", "value": "Bearer {{accessToken}}" }],
+        "url": "{{baseUrl}}/api/reports/sales/daily?from=2024-12-31&to=2024-01-01"
+      }
+    }
+  ]
+}
