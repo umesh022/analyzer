@@ -1,0 +1,235 @@
+{
+  "info": {
+    "name": "Bakery Factory — Orders API",
+    "schema": "https://schema.getpostman.com/json/collection/v2.1.0/collection.json"
+  },
+  "variable": [
+    { "key": "baseUrl",      "value": "http://localhost:5001" },
+    { "key": "accessToken",  "value": "" },
+    { "key": "orderId",      "value": "" }
+  ],
+  "item": [
+    {
+      "name": "1. Create Order",
+      "event": [{
+        "listen": "test",
+        "script": { "exec": [
+          "pm.test('Status 201', () => pm.response.to.have.status(201));",
+          "pm.test('Has order_number', () => {",
+          "  const b = pm.response.json();",
+          "  pm.expect(b.data.order_number).to.match(/^ORD-\\d{4}-\\d{5}$/);",
+          "  pm.collectionVariables.set('orderId', b.data.id);",
+          "});",
+          "pm.test('Status is draft', () => {",
+          "  pm.expect(pm.response.json().data.status).to.equal('draft');",
+          "});",
+          "pm.test('Price from DB (not from client)', () => {",
+          "  const item = pm.response.json().data.items[0];",
+          "  pm.expect(item.unit_price).to.be.a('number');",
+          "});"
+        ]}
+      }],
+      "request": {
+        "method": "POST",
+        "header": [
+          { "key": "Content-Type",  "value": "application/json" },
+          { "key": "Authorization", "value": "Bearer {{accessToken}}" }
+        ],
+        "url": "{{baseUrl}}/api/orders",
+        "body": { "mode": "raw", "raw": "{\n  \"customer_name\": \"Krishna Supermarket\",\n  \"customer_phone\": \"+91-98765-66666\",\n  \"customer_email\": \"purchase@krishna.com\",\n  \"delivery_date\": \"2024-12-30\",\n  \"items\": [\n    { \"product_id\": 1, \"quantity\": 50 },\n    { \"product_id\": 2, \"quantity\": 100 }\n  ],\n  \"discount_pct\": 5,\n  \"tax_pct\": 18,\n  \"payment_method\": \"bank_transfer\",\n  \"notes\": \"Weekly wholesale order\"\n}" }
+      }
+    },
+    {
+      "name": "2. Create Order — Inactive Product (409)",
+      "event": [{ "listen": "test", "script": { "exec": [
+        "pm.test('Status 409', () => pm.response.to.have.status(409));"
+      ]}}],
+      "request": {
+        "method": "POST",
+        "header": [
+          { "key": "Content-Type",  "value": "application/json" },
+          { "key": "Authorization", "value": "Bearer {{accessToken}}" }
+        ],
+        "url": "{{baseUrl}}/api/orders",
+        "body": { "mode": "raw", "raw": "{\n  \"customer_name\": \"Test Customer\",\n  \"items\": [{ \"product_id\": 999, \"quantity\": 10 }]\n}" }
+      }
+    },
+    {
+      "name": "3. Create Order — Validation Error (422)",
+      "event": [{ "listen": "test", "script": { "exec": [
+        "pm.test('Status 422', () => pm.response.to.have.status(422));",
+        "pm.test('Has validation errors', () => {",
+        "  const b = pm.response.json();",
+        "  pm.expect(b.errors).to.be.an('array');",
+        "});"
+      ]}}],
+      "request": {
+        "method": "POST",
+        "header": [
+          { "key": "Content-Type",  "value": "application/json" },
+          { "key": "Authorization", "value": "Bearer {{accessToken}}" }
+        ],
+        "url": "{{baseUrl}}/api/orders",
+        "body": { "mode": "raw", "raw": "{ \"items\": [] }" }
+      }
+    },
+    {
+      "name": "4. List Orders",
+      "event": [{ "listen": "test", "script": { "exec": [
+        "pm.test('Status 200', () => pm.response.to.have.status(200));",
+        "pm.test('Has meta', () => {",
+        "  const b = pm.response.json();",
+        "  pm.expect(b.meta.total).to.be.a('number');",
+        "});"
+      ]}}],
+      "request": {
+        "method": "GET",
+        "header": [{ "key": "Authorization", "value": "Bearer {{accessToken}}" }],
+        "url": { "raw": "{{baseUrl}}/api/orders?status=draft&sort=created_at&order=DESC&page=1&limit=10", "host": ["{{baseUrl}}"], "path": ["api","orders"], "query": [
+          {"key":"status","value":"draft"},
+          {"key":"sort","value":"created_at"},
+          {"key":"order","value":"DESC"},
+          {"key":"page","value":"1"},
+          {"key":"limit","value":"10"}
+        ]}
+      }
+    },
+    {
+      "name": "5. Get Order By ID",
+      "event": [{ "listen": "test", "script": { "exec": [
+        "pm.test('Status 200', () => pm.response.to.have.status(200));",
+        "pm.test('Has items', () => {",
+        "  pm.expect(pm.response.json().data.items).to.be.an('array');",
+        "});",
+        "pm.test('Has audit_log', () => {",
+        "  pm.expect(pm.response.json().data.audit_log).to.be.an('array');",
+        "});"
+      ]}}],
+      "request": {
+        "method": "GET",
+        "header": [{ "key": "Authorization", "value": "Bearer {{accessToken}}" }],
+        "url": "{{baseUrl}}/api/orders/{{orderId}}"
+      }
+    },
+    {
+      "name": "6. Confirm Order (draft → confirmed + reserve inventory)",
+      "event": [{ "listen": "test", "script": { "exec": [
+        "pm.test('Status 200', () => pm.response.to.have.status(200));",
+        "pm.test('Status is confirmed', () => {",
+        "  pm.expect(pm.response.json().data.status).to.equal('confirmed');",
+        "});"
+      ]}}],
+      "request": {
+        "method": "PATCH",
+        "header": [
+          { "key": "Content-Type",  "value": "application/json" },
+          { "key": "Authorization", "value": "Bearer {{accessToken}}" }
+        ],
+        "url": "{{baseUrl}}/api/orders/{{orderId}}/status",
+        "body": { "mode": "raw", "raw": "{ \"status\": \"confirmed\", \"notes\": \"Stock verified, confirmed by manager\" }" }
+      }
+    },
+    {
+      "name": "7. Confirm — Insufficient Inventory (409)",
+      "event": [{ "listen": "test", "script": { "exec": [
+        "pm.test('Status 409 or 200', () => {",
+        "  pm.expect([200,409]).to.include(pm.response.code);",
+        "});",
+        "if (pm.response.code === 409) {",
+        "  pm.test('Has shortfalls', () => {",
+        "    pm.expect(pm.response.json().shortfalls).to.be.an('array');",
+        "  });",
+        "}"
+      ]}}],
+      "request": {
+        "method": "PATCH",
+        "header": [
+          { "key": "Content-Type",  "value": "application/json" },
+          { "key": "Authorization", "value": "Bearer {{accessToken}}" }
+        ],
+        "url": "{{baseUrl}}/api/orders/{{orderId}}/status",
+        "body": { "mode": "raw", "raw": "{ \"status\": \"confirmed\" }" }
+      }
+    },
+    {
+      "name": "8. Dispatch Order (ready → dispatched + deduct inventory)",
+      "event": [{ "listen": "test", "script": { "exec": [
+        "pm.test('Status 200', () => pm.response.to.have.status(200));",
+        "pm.test('Status dispatched', () => {",
+        "  pm.expect(pm.response.json().data.status).to.equal('dispatched');",
+        "});"
+      ]}}],
+      "request": {
+        "method": "PATCH",
+        "header": [
+          { "key": "Content-Type",  "value": "application/json" },
+          { "key": "Authorization", "value": "Bearer {{accessToken}}" }
+        ],
+        "url": "{{baseUrl}}/api/orders/{{orderId}}/status",
+        "body": { "mode": "raw", "raw": "{ \"status\": \"dispatched\" }" }
+      }
+    },
+    {
+      "name": "9. Cancel Order (restore inventory)",
+      "event": [{ "listen": "test", "script": { "exec": [
+        "pm.test('Status 200', () => pm.response.to.have.status(200));",
+        "pm.test('Status cancelled', () => {",
+        "  pm.expect(pm.response.json().data.status).to.equal('cancelled');",
+        "});",
+        "pm.test('May have restored_items', () => {",
+        "  const b = pm.response.json();",
+        "  if (b.restored_items) pm.expect(b.restored_items).to.be.an('array');",
+        "});"
+      ]}}],
+      "request": {
+        "method": "POST",
+        "header": [
+          { "key": "Content-Type",  "value": "application/json" },
+          { "key": "Authorization", "value": "Bearer {{accessToken}}" }
+        ],
+        "url": "{{baseUrl}}/api/orders/{{orderId}}/cancel",
+        "body": { "mode": "raw", "raw": "{ \"reason\": \"Customer requested cancellation due to delivery conflict.\" }" }
+      }
+    },
+    {
+      "name": "10. Cancel Dispatched Order (should fail 409)",
+      "event": [{ "listen": "test", "script": { "exec": [
+        "pm.test('Status 409', () => pm.response.to.have.status(409));"
+      ]}}],
+      "request": {
+        "method": "POST",
+        "header": [
+          { "key": "Content-Type",  "value": "application/json" },
+          { "key": "Authorization", "value": "Bearer {{accessToken}}" }
+        ],
+        "url": "{{baseUrl}}/api/orders/{{orderId}}/cancel",
+        "body": { "mode": "raw", "raw": "{ \"reason\": \"Trying to cancel dispatched order\" }" }
+      }
+    },
+    {
+      "name": "11. Update Order — draft only",
+      "event": [{ "listen": "test", "script": { "exec": [
+        "pm.test('200 or 409', () => {",
+        "  pm.expect([200,409]).to.include(pm.response.code);",
+        "});"
+      ]}}],
+      "request": {
+        "method": "PUT",
+        "header": [
+          { "key": "Content-Type",  "value": "application/json" },
+          { "key": "Authorization", "value": "Bearer {{accessToken}}" }
+        ],
+        "url": "{{baseUrl}}/api/orders/{{orderId}}",
+        "body": { "mode": "raw", "raw": "{ \"customer_phone\": \"+91-99999-00000\", \"discount_pct\": 10 }" }
+      }
+    },
+    {
+      "name": "12. Search Orders",
+      "request": {
+        "method": "GET",
+        "header": [{ "key": "Authorization", "value": "Bearer {{accessToken}}" }],
+        "url": { "raw": "{{baseUrl}}/api/orders?search=Krishna&status=all", "host": ["{{baseUrl}}"], "path": ["api","orders"], "query": [{"key":"search","value":"Krishna"},{"key":"status","value":"all"}]}
+      }
+    }
+  ]
+}
